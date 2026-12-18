@@ -3,6 +3,7 @@ import { applicationsApi } from '../api/client';
 import useApplications from '../hooks/useApplications';
 import useDebounce from '../hooks/useDebounce';
 import StatsBar from './StatsBar';
+import UpcomingFollowUps from './UpcomingFollowUps';
 import Filters, { DEFAULT_FILTERS } from './Filters';
 import ApplicationList from './ApplicationList';
 import ApplicationForm from './ApplicationForm';
@@ -91,6 +92,8 @@ export default function Dashboard() {
       </header>
 
       <StatsBar stats={stats} activeStatus={filters.status} onSelectStatus={(status) => updateFilters({ status })} />
+
+      <UpcomingFollowUps applications={items} />
 
       <Filters {...filters} onChange={updateFilters} />
 

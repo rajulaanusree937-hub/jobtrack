@@ -112,6 +112,14 @@ h1, h2, h3, p { margin: 0; }
 .stat-card.status-offer { border-top-color: var(--offer); }
 .stat-card.status-rejected { border-top-color: var(--rejected); }
 
+/* Upcoming follow-ups */
+.upcoming-follow-ups { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; margin-bottom: 20px; }
+.upcoming-follow-ups h2 { font-size: 16px; margin-bottom: 8px; }
+.upcoming-follow-ups ul { list-style: none; padding: 0; margin: 0; }
+.upcoming-follow-ups li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; font-size: 13px; }
+.upcoming-follow-ups li + li { border-top: 1px solid var(--border); }
+.upcoming-follow-ups time { white-space: nowrap; font-weight: 600; }
+
 /* Filters */
 .filters { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
 .filters input { flex: 1 1 260px; }
