@@ -9,12 +9,12 @@ export default function UserMenu({ notify }) {
   const { theme, setTheme } = useTheme();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [emailConfigured, setEmailConfigured] = useState(null);
+  const [emailStatus, setEmailStatus] = useState(null);
   const ref = useRef(null);
 
   useEffect(() => {
     if (!open) return undefined;
-    notificationsApi.status().then((r) => setEmailConfigured(r.data.emailConfigured)).catch(() => {});
+    notificationsApi.status().then((r) => setEmailStatus(r.data)).catch(() => {});
     const onClick = (e) => ref.current && !ref.current.contains(e.target) && setOpen(false);
     document.addEventListener('mousedown', onClick);
     return () => document.removeEventListener('mousedown', onClick);
@@ -86,12 +86,20 @@ export default function UserMenu({ notify }) {
               <small className="muted">The day before and on the day of each follow-up</small>
             </span>
           </label>
-          {emailConfigured === false && (
-            <p className="menu-note">Email isn't set up on the server yet, so emails are printed in the API terminal.</p>
+          {emailStatus?.scheduled ? (
+            <p className="menu-note info">Reminder emails are sent automatically every morning (around 9:00 AM IST).</p>
+          ) : (
+            emailStatus?.emailConfigured === false && (
+              <p className="menu-note">Email isn't set up on the server yet, so emails are printed in the API terminal.</p>
+            )
           )}
 
-          <button type="button" className="menu-item" onClick={sendTest} disabled={busy}>Send me a test email</button>
-          <button type="button" className="menu-item" onClick={checkNow} disabled={busy}>Check for due follow-ups now</button>
+          {emailStatus && !emailStatus.scheduled && (
+            <>
+              <button type="button" className="menu-item" onClick={sendTest} disabled={busy}>Send me a test email</button>
+              <button type="button" className="menu-item" onClick={checkNow} disabled={busy}>Check for due follow-ups now</button>
+            </>
+          )}
           <button type="button" className="menu-item danger" onClick={logout}>Log out</button>
         </div>
       )}

@@ -218,7 +218,7 @@ The app is deployed as **one web service**. In production (`NODE_ENV=production`
 | App (API + UI) | Render web service, defined in [`render.yaml`](render.yaml) | Sleeps after 15 min idle; the first request then takes about 50 s |
 | Reminder emails | GitHub Actions, [`.github/workflows/reminders.yml`](.github/workflows/reminders.yml) | Runs every day at 09:00 IST |
 
-**Why reminders don't run inside the web service:** a sleeping server can't run an hourly timer. So in production `DISABLE_REMINDER_JOB=true` turns the in-process job off, and a scheduled GitHub Actions workflow runs `npm run reminders` once a day. That one-shot script connects, sends the due reminders and exits.
+**Why reminders don't run inside the web service:** a sleeping server can't run an hourly timer. So in production `DISABLE_REMINDER_JOB=true` turns the in-process job off, and a scheduled GitHub Actions workflow runs `npm run reminders` once a day. That one-shot script connects, sends the due reminders and exits. The account menu then says reminders are automatic and hides the "Send me a test email" and "Check for due follow-ups now" buttons: without email on the server, a manual check would mark reminders as sent that were never delivered.
 
 ### 1. MongoDB Atlas
 1. Create a free **M0** cluster at https://cloud.mongodb.com.
@@ -253,7 +253,7 @@ NODE_ENV=production npm start --prefix server   # serves the app on http://local
 npm test              # runs both suites
 ```
 
-- **API: 54 tests** (Jest + Supertest + mongodb-memory-server). They need no external database; the first run downloads a MongoDB binary.
+- **API: 56 tests** (Jest + Supertest + mongodb-memory-server). They need no external database; the first run downloads a MongoDB binary.
   - Authentication:
     - Registration and validation; passwords are stored hashed; duplicate emails get a 409.
     - Login with a case-insensitive email; the same error for a wrong password and an unknown email.
@@ -270,7 +270,7 @@ npm test              # runs both suites
   - Unknown fields are stripped and malformed JSON is rejected.
   - Filtering, case-insensitive partial search, regex-safe search, sorting and pagination.
   - Invalid query parameters, 400 vs 404 for bad or unknown ids, stats on an empty database, health check, unknown routes.
-- **UI: 27 tests** (Vitest + React Testing Library).
+- **UI: 29 tests** (Vitest + React Testing Library).
   - Login and registration validation, and server errors shown on the login form.
   - The dashboard opens after a successful login.
   - The "Clear filters" button appears only when a filter is active and resets every filter.

@@ -147,4 +147,30 @@ describe('notification endpoints', () => {
   it('requires login', async () => {
     await request(createApp()).post('/api/notifications/test').expect(401);
   });
+
+  describe('when reminders run on a schedule (deployed app)', () => {
+    beforeEach(() => { process.env.DISABLE_REMINDER_JOB = 'true'; });
+    afterEach(() => { delete process.env.DISABLE_REMINDER_JOB; });
+
+    const loggedIn = async () => {
+      const agent = request.agent(createApp());
+      await agent.post('/api/auth/login').send({ email: 'alice@example.com', password: 'wonder123' }).expect(200);
+      return agent;
+    };
+
+    it('reports scheduled mode in the status', async () => {
+      const res = await (await loggedIn()).get('/api/notifications/status').expect(200);
+      expect(res.body.data.scheduled).toBe(true);
+    });
+
+    it('turns off the manual test email and check, so no reminder is marked sent without an email', async () => {
+      const agent = await loggedIn();
+      await make({ followUpDate: TODAY });
+      await agent.post('/api/notifications/test').expect(409);
+      await agent.post('/api/notifications/check').expect(409);
+      expect(sent).toHaveLength(0);
+      const app = await Application.findOne({});
+      expect(app.remindersSent).toHaveLength(0);
+    });
+  });
 });
