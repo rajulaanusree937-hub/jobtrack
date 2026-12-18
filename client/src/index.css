@@ -153,5 +153,6 @@ input:focus, select:focus, textarea:focus { outline: 2px solid #c7d2fe; border-c
   .stat-label { font-size: 11px; line-height: 1.2; }
 
   /* Search on its own row, the two dropdowns share the next row equally */
+  .filters input { flex-basis: 100%; }
   .filters select { flex: 1 1 0; min-width: 0; }
 }
