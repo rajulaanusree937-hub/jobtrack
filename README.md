@@ -2,6 +2,8 @@
 
 JobTrack is a full-stack MERN application that helps students and early-career developers keep track of the jobs and internships they apply to.
 
+**Live demo:** https://jobtrack-ke2z.onrender.com (register a new account to try it). It runs on Render's free plan, so the first visit after a quiet period can take about 50 seconds to wake up.
+
 ![JobTrack dashboard](docs/screenshots/dashboard.png)
 
 ## The problem
