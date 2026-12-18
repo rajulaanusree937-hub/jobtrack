@@ -32,6 +32,7 @@ JobTrack puts all of this in one place, with a dashboard that shows where every 
   - A follow-up date can't be before the applied date.
   - An applied date can't be in the future.
 - **Error handling**: consistent JSON error format, 400 for bad ids and malformed JSON, 404 for unknown resources and routes, a friendly message plus a Retry button when the API is unreachable, and toast notifications.
+- **Dark mode**: a toggle in the account menu. It follows the operating system setting until you choose, remembers your choice, and avoids a white flash when the page loads.
 - **Responsive UI** with no UI framework, just plain CSS.
 
 ## Screenshots
@@ -43,6 +44,8 @@ JobTrack puts all of this in one place, with a dashboard that shows where every 
 | ![Search and filters](docs/screenshots/filters.png) | ![Validation errors](docs/screenshots/validation.png) |
 | **Account menu: email reminders** | **Mobile view** |
 | ![Account menu](docs/screenshots/account-menu.png) | <img src="docs/screenshots/mobile.png" alt="Mobile view" width="260"> |
+| **Dark mode** | |
+| ![Dark mode](docs/screenshots/dark-mode.png) | |
 
 ## Tech stack
 
@@ -224,10 +227,11 @@ npm test              # runs both suites
   - Unknown fields are stripped and malformed JSON is rejected.
   - Filtering, case-insensitive partial search, regex-safe search, sorting and pagination.
   - Invalid query parameters, 400 vs 404 for bad or unknown ids, stats on an empty database, health check, unknown routes.
-- **UI: 20 tests** (Vitest + React Testing Library).
+- **UI: 23 tests** (Vitest + React Testing Library).
   - Login and registration validation, and server errors shown on the login form.
   - The dashboard opens after a successful login.
   - The "Clear filters" button appears only when a filter is active and resets every filter.
+  - Dark mode follows the system setting until a choice is saved, and the choice persists.
   - Client-side validation rules.
   - The form blocks invalid submits and sends a normalised payload.
   - The applied date is auto-filled when the status moves past Wishlist.
