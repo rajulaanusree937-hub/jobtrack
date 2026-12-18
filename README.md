@@ -1,0 +1,265 @@
+# JobTrack – Internship Application Tracker
+
+JobTrack is a full-stack MERN application that helps students and early-career developers keep track of the jobs and internships they apply to.
+
+![JobTrack dashboard](docs/screenshots/dashboard.png)
+
+## The problem
+
+When you apply to dozens of internships, the details end up spread across spreadsheets, email and memory: where you applied, when, what stage each one is at, and when to follow up. Follow-ups get missed and it is hard to see whether your applications are getting responses.
+
+JobTrack puts all of this in one place, with a dashboard that shows where every application stands and which follow-ups are due.
+
+## Features
+
+- **User accounts**:
+  - Register and log in with an email and password.
+  - Every user has their own private list of applications.
+- **Email reminders for follow-ups**:
+  - JobTrack emails you **the day before** and **on the day** of each follow-up date, so the reminder reaches your phone.
+  - Only applications still waiting on a reply (Applied or Interviewing) get reminders, and each reminder is sent only once.
+  - You can turn reminders on or off, send yourself a test email, or check for due follow-ups right away.
+- **Track applications**: company, role, status, location, job-posting link, stipend/salary, applied date, follow-up date and notes.
+- **Status pipeline**: Wishlist → Applied → Interviewing → Offer / Rejected. You can change the status straight from a card.
+- **Dashboard stats**: counts per status, **response rate** (share of submitted applications that got any response) and the number of **follow-ups due**. Click a stat to filter by that status.
+- **Search, filter, sort and paginate**: debounced, case-insensitive search across company, role and location, plus status filter, sort order and server-side pagination.
+- **Overdue follow-ups** are highlighted on the card.
+- **Two layers of validation**:
+  - The client gives instant per-field feedback.
+  - The server validates every request with Joi, strips unknown fields and returns field-level error details. The form shows these errors next to the matching inputs.
+- **Business rules enforced on the server**:
+  - An application past "Wishlist" must have an applied date.
+  - A follow-up date can't be before the applied date.
+  - An applied date can't be in the future.
+- **Error handling**: consistent JSON error format, 400 for bad ids and malformed JSON, 404 for unknown resources and routes, a friendly message plus a Retry button when the API is unreachable, and toast notifications.
+- **Responsive UI** with no UI framework, just plain CSS.
+
+## Tech stack
+
+| Layer | Technology |
+|---|---|
+| Frontend | React 19, Vite, plain CSS |
+| Backend | Node.js, Express 5 |
+| Database | MongoDB with Mongoose |
+| Authentication | JSON Web Tokens (httpOnly cookie), bcryptjs, express-rate-limit |
+| Email reminders | Nodemailer (Gmail SMTP), node-cron |
+| Validation | Joi (server), custom validators (client) |
+| Security / logging | helmet, cors, cookie-parser, morgan |
+| Testing | Jest, Supertest, mongodb-memory-server (API); Vitest, React Testing Library (UI) |
+
+## Architecture
+
+```
+┌──────────────────────┐   /api (Vite proxy)  ┌───────────────────────────────────┐      ┌─────────┐
+│ React (Vite)         │ ───────────────────▶ │ Express API                       │ ───▶ │ MongoDB │
+│ components / hooks   │ ◀─────────────────── │ routes → validate → controllers   │ ◀─── │         │
+└──────────────────────┘        JSON          │ → Mongoose model → error handler  │      └─────────┘
+                                              └───────────────────────────────────┘
+```
+
+```
+├── client/                      React frontend
+│   └── src/
+│       ├── api/client.js        fetch wrapper + ApiError (carries field-level details)
+│       ├── context/             AuthContext (session state, login/register/logout)
+│       ├── hooks/               useApplications (data loading, abort on change), useDebounce
+│       ├── components/          AuthPage, Dashboard, UserMenu, StatsBar, Filters, ApplicationCard/List,
+│       │                        ApplicationForm, Modal, Toast, Pagination
+│       ├── utils/               constants, date formatting, client-side validation
+│       └── __tests__/           Vitest + React Testing Library
+├── server/                      Express API
+│   ├── src/
+│   │   ├── app.js               builds the Express app (imported by tests without starting a server)
+│   │   ├── server.js            loads env, connects DB, starts HTTP server, graceful shutdown
+│   │   ├── config/db.js         Mongoose connection
+│   │   ├── models/              User and Application schemas
+│   │   ├── validators/          Joi schemas + cross-field business rules
+│   │   ├── middleware/          auth (requireAuth), validate, validateObjectId, notFound/errorHandler
+│   │   ├── services/            mailer (Nodemailer), reminderService (finds due follow-ups, sends digests)
+│   │   ├── jobs/                reminderJob (node-cron schedule)
+│   │   ├── controllers/         request handlers
+│   │   ├── routes/              route definitions
+│   │   └── utils/               ApiError, token (JWT cookie), dates, seed script
+│   └── tests/                   Jest + Supertest against an in-memory MongoDB
+└── docker-compose.yml           optional local MongoDB
+```
+
+Key design decisions:
+
+- **Sessions use a JWT in an httpOnly cookie**, so page JavaScript (and any injected script) can't read the token.
+  - Passwords are hashed with bcrypt.
+  - Login gives the same error for an unknown email and a wrong password, so attackers can't find out which emails are registered.
+  - Login attempts are rate-limited.
+- **Every query is scoped to the logged-in user.** Another user's application returns 404 (not 403), so ids can't be probed.
+- **Reminders are reliable:**
+  - An hourly job sends each user one email listing everything due today or tomorrow.
+  - A reminder is marked as sent only after the email succeeds, so a failed send is retried on the next run.
+  - Changing the follow-up date re-arms its reminders.
+  - "Today" is calculated in the configured timezone (`REMINDER_TIMEZONE`).
+  - Without SMTP settings, emails are printed in the API terminal, so the app runs with no email account.
+
+- **`app.js` is separate from `server.js`**, so the tests exercise the real Express app and middleware against an in-memory database without opening a port.
+- **Validation runs in layers.**
+  - Joi checks the shape and types of each field.
+  - `checkBusinessRules()` checks cross-field rules against the *final* state of the document. For a `PATCH`, that means the stored document merged with the patch, so sending only `{ status: "applied" }` can't get around the applied-date rule.
+  - Mongoose schema constraints are the last line of defence.
+- **Dates are calendar days.** `<input type="date">` sends `YYYY-MM-DD`, which is stored as UTC midnight and displayed in UTC, so a date never shifts by a day across timezones.
+- **Stale responses can't overwrite fresh ones.** `useApplications` aborts the in-flight request whenever the filters change.
+
+## REST API
+
+Base URL: `http://localhost:5000/api`
+
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/health` | API and database status |
+| POST | `/auth/register` | Create an account (`name`, `email`, `password`) and log in |
+| POST | `/auth/login` | Log in (sets the session cookie) |
+| POST | `/auth/logout` | Log out |
+| GET | `/auth/me` | Current user |
+| PATCH | `/auth/me` | Update `name` or `emailReminders` |
+| GET | `/notifications/status` | Whether email is configured |
+| POST | `/notifications/test` | Send a test email to yourself |
+| POST | `/notifications/check` | Run the reminder check now (for your account) |
+| GET | `/applications` | List. Query: `status`, `search`, `sort` (`-createdAt`, `createdAt`, `-appliedDate`, `appliedDate`, `company`, `-company`), `page`, `limit` (≤100) |
+| GET | `/applications/stats` | Counts by status, response rate, follow-ups due |
+| GET | `/applications/:id` | Get one |
+| POST | `/applications` | Create (`company`, `role` required) |
+| PATCH | `/applications/:id` | Partial update |
+| DELETE | `/applications/:id` | Delete (204) |
+
+Every `/applications` and `/notifications` route requires login. Without it they return 401.
+
+Successful responses look like `{ "data": ..., "pagination"?: ... }`. Errors look like this:
+
+```json
+{ "error": { "message": "Validation failed",
+             "details": [{ "field": "role", "message": "role is required" }] } }
+```
+
+## Setup and installation
+
+**Prerequisites:** Node.js 20+ and a MongoDB instance. Any of these works:
+- MongoDB installed locally
+- Docker, using `docker compose up -d`
+- A free MongoDB Atlas cluster
+- **No install at all:** `npm run db:local`. This runs MongoDB on port 27017 using the binary that `mongodb-memory-server` downloads. Data is kept in `server/.local-db`. Keep the terminal open while you use the app.
+
+```bash
+git clone <your-repo-url> jobtrack && cd jobtrack
+
+# 1. Install dependencies for both apps
+npm run install:all
+
+# 2. Configure the API
+cp server/.env.example server/.env      # set JWT_SECRET; edit MONGODB_URI if needed
+
+# 3. (Optional) start MongoDB with Docker
+docker compose up -d
+
+# 4. (Optional) load sample data and a demo account
+npm run seed          # demo login: demo@jobtrack.dev / demo1234
+```
+
+### Setting up email reminders (Gmail)
+
+Without this step, reminder emails are printed in the API terminal instead of being sent.
+
+1. Turn on **2-Step Verification** for your Google account.
+2. Create an **App Password** at https://myaccount.google.com/apppasswords.
+3. In `server/.env`, set:
+   ```
+   SMTP_HOST=smtp.gmail.com
+   SMTP_PORT=465
+   SMTP_USER=you@gmail.com
+   SMTP_PASS=your16charapppassword
+   MAIL_FROM=JobTrack <you@gmail.com>
+   REMINDER_TIMEZONE=Asia/Kolkata
+   ```
+4. Restart the API, log in, open the account menu (top right) and click **Send me a test email**. It arrives on your phone through the Gmail app.
+
+## Running the application
+
+Open two terminals:
+
+```bash
+npm run dev:server    # API on http://localhost:5000
+npm run dev:client    # UI  on http://localhost:5173
+```
+
+Then open http://localhost:5173. In development, Vite proxies `/api` to the Express server.
+
+For a production build of the UI, run `npm run build --prefix client`. The output goes to `client/dist`.
+
+## Testing
+
+```bash
+npm test              # runs both suites
+```
+
+- **API: 50 tests** (Jest + Supertest + mongodb-memory-server). They need no external database; the first run downloads a MongoDB binary.
+  - Authentication:
+    - Registration and validation; passwords are stored hashed; duplicate emails get a 409.
+    - Login with a case-insensitive email; the same error for a wrong password and an unknown email.
+    - Logout; missing, forged and expired tokens are rejected.
+  - Data isolation: one user can never read, edit or delete another user's applications.
+  - Reminders:
+    - Today and tomorrow are included in one email; the same reminder is never sent twice.
+    - Day-before, then day-of; reminders re-arm when the date changes.
+    - Closed applications and users who turned reminders off are skipped; a failed send is retried.
+    - The timezone is handled correctly, and user content is escaped in the HTML email.
+  - Create, read, update and delete, with checks that each change is persisted in the database.
+  - Required and invalid fields: status, URL, salary, future dates.
+  - Cross-field rules on create and on partial update.
+  - Unknown fields are stripped and malformed JSON is rejected.
+  - Filtering, case-insensitive partial search, regex-safe search, sorting and pagination.
+  - Invalid query parameters, 400 vs 404 for bad or unknown ids, stats on an empty database, health check, unknown routes.
+- **UI: 15 tests** (Vitest + React Testing Library).
+  - Login and registration validation, and server errors shown on the login form.
+  - The dashboard opens after a successful login.
+  - Client-side validation rules.
+  - The form blocks invalid submits and sends a normalised payload.
+  - The applied date is auto-filled when the status moves past Wishlist.
+  - Server-side field errors are mapped back onto the form inputs.
+
+Manual test checklist for the main workflows in the browser:
+1. Register a new account, log out, and log in again.
+2. Add an application with a follow-up date of tomorrow. In the account menu, click **Check for due follow-ups now**, and check that the email arrives (or is printed in the API terminal).
+3. Add an application.
+4. Edit it.
+5. Change its status from the card.
+6. Search, filter and sort.
+7. Paginate.
+8. Delete it.
+9. Stop the API and check that the error panel and Retry button appear.
+
+## Bugs found and fixed during development
+
+- **API tests failed with `Missing required sub-document 'driver' in the client metadata document`.**
+  - Cause: MongoDB Node driver 7 loads `os` with a dynamic `import()`, which Jest's VM sandbox rejects unless Node runs with `--experimental-vm-modules`. The driver silently swallowed that error and sent an empty client-metadata document, which MongoDB 8 rejects.
+  - Fix: the `test` script now runs Jest with `--experimental-vm-modules`.
+- **Partial updates could break a business rule.** A `PATCH { status: "applied" }` on a wishlist item that had no applied date would have passed validation on the request body alone. The rules now run against the stored document merged with the patch, and a test covers this case.
+- **"Today" was rejected as a future date** for users east of UTC early in the morning, because `YYYY-MM-DD` parses as UTC midnight. Dates are now treated as calendar days with one day of tolerance, and displayed in UTC.
+- **Search input was used as a regex.** Typing `.*` matched everything. User input is now escaped, and a test covers this case.
+
+## Known limitations
+
+- **No password reset or email verification yet.** A forgotten password can't be recovered from the app.
+- **Reminders need the API to be running.** The job runs inside the API process. If the computer is off for the whole day before or the day of a follow-up, that reminder is missed. Deploying the API to a server fixes this.
+- Reminders are sent by email only. Native push notifications would need the app deployed over HTTPS as a PWA.
+- Delete uses the browser's `confirm()` dialog rather than a custom dialog, and there is no undo.
+- Search uses a case-insensitive regex. That is fine for a personal-scale dataset but can't use an index. For large data, a MongoDB text or Atlas Search index would be better.
+- There is no reminder notification (email or push) for follow-ups. They are only highlighted in the UI.
+- There are no end-to-end browser tests (for example Playwright). The UI is covered by component tests and manual testing.
+
+## AI development experience: Code0
+
+> **TODO (author):** Fill in this section with your own experience of using the
+> [Code0 VS Code extension](https://marketplace.visualstudio.com/items?itemName=frigga.code0) on this codebase.
+> Describe only what you actually did.
+
+| # | Activity | How Code0 helped | What I verified independently | Outcome |
+|---|---|---|---|---|
+| 1 | | | | |
+| 2 | | | | |
+| 3 | | | | |

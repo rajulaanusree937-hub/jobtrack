@@ -1,0 +1,78 @@
+{
+  // Start everything from VS Code:
+  //   Ctrl+Shift+P → "Tasks: Run Task" → "Start JobTrack"
+  // Each part opens in its own terminal tab. Stop with Ctrl+C in a tab,
+  // or Ctrl+Shift+P → "Tasks: Terminate Task" → "All Running Tasks".
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Start JobTrack",
+      "dependsOrder": "sequence",
+      "dependsOn": ["1. Database", "2. API", "3. Website"],
+      "problemMatcher": []
+    },
+    {
+      "label": "1. Database",
+      "type": "shell",
+      "command": "npm run db:local",
+      "isBackground": true,
+      "presentation": { "panel": "dedicated", "group": "jobtrack", "reveal": "always" },
+      "problemMatcher": {
+        "owner": "jobtrack-db",
+        "pattern": { "regexp": "^MongoDB error: (.*)$", "message": 1 },
+        "background": {
+          "activesBegins": true,
+          "beginsPattern": "local-db\\.js",
+          "endsPattern": "Local MongoDB is running"
+        }
+      }
+    },
+    {
+      "label": "2. API",
+      "type": "shell",
+      "command": "npm run dev:server",
+      "isBackground": true,
+      "presentation": { "panel": "dedicated", "group": "jobtrack", "reveal": "always" },
+      "problemMatcher": {
+        "owner": "jobtrack-api",
+        "pattern": { "regexp": "^(Failed to connect to MongoDB|Port \\d+ is already in use)(.*)$", "message": 1 },
+        "background": {
+          "activesBegins": true,
+          "beginsPattern": "server\\.js",
+          "endsPattern": "API listening on"
+        }
+      }
+    },
+    {
+      "label": "3. Website",
+      "type": "shell",
+      "command": "npm run dev:client",
+      "isBackground": true,
+      "presentation": { "panel": "dedicated", "group": "jobtrack", "reveal": "always" },
+      "problemMatcher": {
+        "owner": "jobtrack-web",
+        "pattern": { "regexp": "^error when starting dev server(.*)$", "message": 1 },
+        "background": {
+          "activesBegins": true,
+          "beginsPattern": "vite",
+          "endsPattern": "ready in"
+        }
+      }
+    },
+    {
+      "label": "Seed sample data",
+      "type": "shell",
+      "command": "npm run seed",
+      "presentation": { "reveal": "always" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Run all tests",
+      "type": "shell",
+      "command": "npm test",
+      "group": { "kind": "test", "isDefault": true },
+      "presentation": { "reveal": "always" },
+      "problemMatcher": []
+    }
+  ]
+}
