@@ -23,6 +23,7 @@ JobTrack puts all of this in one place, with a dashboard that shows where every 
 - **Status pipeline**: Wishlist → Applied → Interviewing → Offer / Rejected. You can change the status straight from a card.
 - **Dashboard stats**: counts per status, **response rate** (share of submitted applications that got any response) and the number of **follow-ups due**. Click a stat to filter by that status.
 - **Search, filter, sort and paginate**: debounced, case-insensitive search across company, role and location, plus status filter, sort order and server-side pagination.
+- **Upcoming follow-ups panel**: lists every Applied or Interviewing application with a follow-up in the next 7 days, sorted by date. It loads from its own API route, so searching or filtering the main list never hides an upcoming follow-up.
 - **Overdue follow-ups** are highlighted on the card.
 - **Two layers of validation**:
   - The client gives instant per-field feedback.
@@ -136,6 +137,7 @@ Base URL: `http://localhost:5000/api`
 | POST | `/notifications/check` | Run the reminder check now (for your account) |
 | GET | `/applications` | List. Query: `status`, `search`, `sort` (`-createdAt`, `createdAt`, `-appliedDate`, `appliedDate`, `company`, `-company`), `page`, `limit` (≤100) |
 | GET | `/applications/stats` | Counts by status, response rate, follow-ups due |
+| GET | `/applications/upcoming?from=&to=` | Applied/Interviewing applications with a follow-up date in the range (max 31 days), sorted by date |
 | GET | `/applications/:id` | Get one |
 | POST | `/applications` | Create (`company`, `role` required) |
 | PATCH | `/applications/:id` | Partial update |
@@ -210,7 +212,7 @@ For a production build of the UI, run `npm run build --prefix client`. The outpu
 npm test              # runs both suites
 ```
 
-- **API: 51 tests** (Jest + Supertest + mongodb-memory-server). They need no external database; the first run downloads a MongoDB binary.
+- **API: 54 tests** (Jest + Supertest + mongodb-memory-server). They need no external database; the first run downloads a MongoDB binary.
   - Authentication:
     - Registration and validation; passwords are stored hashed; duplicate emails get a 409.
     - Login with a case-insensitive email; the same error for a wrong password and an unknown email.
@@ -227,11 +229,12 @@ npm test              # runs both suites
   - Unknown fields are stripped and malformed JSON is rejected.
   - Filtering, case-insensitive partial search, regex-safe search, sorting and pagination.
   - Invalid query parameters, 400 vs 404 for bad or unknown ids, stats on an empty database, health check, unknown routes.
-- **UI: 23 tests** (Vitest + React Testing Library).
+- **UI: 27 tests** (Vitest + React Testing Library).
   - Login and registration validation, and server errors shown on the login form.
   - The dashboard opens after a successful login.
   - The "Clear filters" button appears only when a filter is active and resets every filter.
   - Dark mode follows the system setting until a choice is saved, and the choice persists.
+  - The upcoming follow-ups panel: date range, status filtering, sorting and empty state; and on the full dashboard it keeps every follow-up while the main list is searched.
   - Client-side validation rules.
   - The form blocks invalid submits and sends a normalised payload.
   - The applied date is auto-filled when the status moves past Wishlist.
@@ -260,6 +263,7 @@ Manual test checklist for the main workflows in the browser:
   - Cause: applications created before user accounts were added had no `owner`, and the job tried to look one up.
   - Fix: the job now skips records with no owner, and a test covers this case.
 - **Phone layout squeezed the filter dropdowns** into empty boxes beside the search field. Found while taking screenshots in a mobile viewport. On phones the search box now takes its own row.
+- **The upcoming follow-ups panel hid follow-ups during a search.** It was built from the main list, which is filtered and paginated: searching "front" removed the Frigga Cloud follow-up from the panel while the stat tile still said 2. The panel now loads from `GET /api/applications/upcoming`, and a dashboard test that fails on the old version guards against it.
 
 ## Known limitations
 
@@ -268,17 +272,74 @@ Manual test checklist for the main workflows in the browser:
 - Reminders are sent by email only. Native push notifications would need the app deployed over HTTPS as a PWA.
 - Delete uses the browser's `confirm()` dialog rather than a custom dialog, and there is no undo.
 - Search uses a case-insensitive regex. That is fine for a personal-scale dataset but can't use an index. For large data, a MongoDB text or Atlas Search index would be better.
-- There is no reminder notification (email or push) for follow-ups. They are only highlighted in the UI.
 - There are no end-to-end browser tests (for example Playwright). The UI is covered by component tests and manual testing.
 
 ## AI development experience: Code0
 
-> **TODO (author):** Fill in this section with your own experience of using the
-> [Code0 VS Code extension](https://marketplace.visualstudio.com/items?itemName=frigga.code0) on this codebase.
-> Describe only what you actually did.
+I used the [Code0 VS Code extension](https://marketplace.visualstudio.com/items?itemName=frigga.code0) during development:
+- to understand the codebase
+- to plan and build three features
 
-| # | Activity | How Code0 helped | What I verified independently | Outcome |
-|---|---|---|---|---|
-| 1 | | | | |
-| 2 | | | | |
-| 3 | | | | |
+Code0 works in two steps. It first writes a **plan** (context, approach and verification) that I approve. Then it implements the plan on a branch and runs the test command named in the plan.
+
+I reviewed every plan and every change before merging. For that review I also used Claude Code as a second reviewer: it ran the full test suite, checked the UI in a browser at desktop and phone sizes, and compared the code with the plan. The commit history keeps Code0's code and the review fixes in separate commits, so each change can be traced.
+
+### Activity 1: Understanding the architecture and the reminder system
+
+- **What I asked:**
+  - "Explain the overall architecture of this MERN project."
+  - "How does the reminder system decide which applications get a reminder email, and how does it avoid duplicates?"
+- **How Code0 helped:** it read the code and explained the request flow, from the route through middleware to the controller and model. It then explained the reminder pipeline step by step:
+  - "today" is worked out in `REMINDER_TIMEZONE`
+  - the MongoDB filter (status, owner, date range, `remindersSent`)
+  - reminders are marked with `$addToSet` only after the email succeeds
+  - the `pre('save')` hook re-arms reminders when the date changes
+  - the hourly cron job never runs twice at the same time
+- **What I verified:** I compared each point with `reminderService.js`, `reminderJob.js` and the `Application` model. All of them were accurate. Code0 also pointed out on its own that missed runs are not caught up later, which matches the limitation listed in this README.
+- **Outcome:** I understood the parts I needed to change safely, especially how the dashboard loads its data. That understanding helped in Activity 4.
+
+### Activity 2: Component development, a "Clear filters" button
+
+- **What I asked:** add a button that resets search, status and sort, and only appears when a filter is active.
+- **How Code0 helped:**
+  - It generated the `hasActiveFilter` check and the button in `Filters.jsx`.
+  - It wrote two component tests: the button is hidden by default, and clicking it resets everything.
+- **What I verified:**
+  - I tried every filter type in the browser, and checked that clearing also returns to page 1.
+  - I ran the full test suite.
+  - The review found two gaps:
+    - The default sort `'-createdAt'` was now written out in several files, so they could drift apart.
+    - The tests only covered the case where all three filters were active at once.
+- **Outcome:** the feature was merged. The default moved into a shared `DEFAULT_SORT` constant, and I added 3 tests for a single active filter.
+
+### Activity 3: Planned feature, dark mode
+
+- **What I asked:** a dark mode toggle in the account menu that follows the OS setting until the user chooses, remembers the choice, works on the login page and avoids a white flash on load.
+- **How Code0 helped:**
+  - Its plan was solid: a `ThemeContext`, a `data-theme` attribute on `<html>`, all colours moved to CSS variables, and a small script in `index.html` that sets the theme before React loads.
+  - The implementation followed the plan.
+  - It included 3 tests for system preference, saved choice and persistence.
+- **What I verified:**
+  - Code0's plan only allowed it to run its own test file (`Theme.test.jsx`). Running the **full** suite showed that an existing login test now crashed: that test rendered the app without the new `ThemeProvider`.
+  - I checked every screen in dark mode, including the form errors, toasts, account menu and phone view. All were readable.
+  - Saving the theme could throw an error when browser storage is blocked.
+- **Outcome:** dark mode was merged, with the test fix and the storage fix in a separate commit.
+
+### Activity 4: Reviewing a plan, the "Upcoming follow-ups" panel
+
+- **What I asked:** a dashboard panel listing applications with a follow-up date in the next 7 days.
+- **How Code0 helped:** it planned and built a clean component: correct 7-day range, only active statuses, sorted by date, an empty state, and 3 component tests.
+- **What I verified:**
+  - The plan said the panel would use "the applications already loaded by `useApplications`". That list is **filtered and paginated**, so I expected the panel to miss follow-ups.
+  - I reproduced it in the browser. Searching "front" removed the Frigga Cloud follow-up (due tomorrow) from the panel, while the "Follow-ups due" tile still said 2.
+  - Code0's own tests passed, because they test the component on its own, not the data it receives.
+- **Outcome:**
+  - I added a `GET /api/applications/upcoming` route with API tests (date range, statuses, owner isolation, validation). The panel now loads from it.
+  - I added a dashboard test that reproduces the bug. I confirmed it **fails on Code0's version** and passes on the fix.
+  - Code0's component and tests were kept unchanged.
+
+### What I learned about working with Code0
+
+- **It's fast and accurate at explaining code and scaffolding features.** The plan-then-approve flow makes its intent easy to review before any code changes.
+- **Its verification is narrow by design.** Each plan names one test command, so it never saw the failure it caused in another test file. Always run the whole suite after an AI change.
+- **Reviewing the plan is the cheapest place to catch design mistakes.** The follow-ups bug was visible in the plan's wording before any code was written. Code0's tests couldn't catch it, because they tested the component on its own.
