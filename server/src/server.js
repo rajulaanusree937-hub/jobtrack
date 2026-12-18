@@ -22,7 +22,10 @@ async function start() {
     console.log(`API listening on http://localhost:${PORT}`);
   });
 
-  const stopReminders = startReminderJob();
+  // On hosts that sleep when idle (e.g. Render's free plan) an in-process timer
+  // is unreliable; set DISABLE_REMINDER_JOB=true and run `npm run reminders`
+  // on a schedule instead (see .github/workflows/reminders.yml).
+  const stopReminders = process.env.DISABLE_REMINDER_JOB === 'true' ? () => {} : startReminderJob();
 
   server.on('error', async (err) => {
     if (err.code === 'EADDRINUSE') {

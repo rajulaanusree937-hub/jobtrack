@@ -1,0 +1,34 @@
+# Sends follow-up reminder emails every morning, independent of the web server.
+# Needs these repository secrets (Settings → Secrets and variables → Actions):
+#   MONGODB_URI, SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, MAIL_FROM, APP_URL
+name: Follow-up reminders
+
+on:
+  schedule:
+    - cron: '30 3 * * *' # 03:30 UTC = 09:00 in India, every day
+  workflow_dispatch: {}  # "Run workflow" button for testing
+
+jobs:
+  send-reminders:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci --omit=dev
+        working-directory: server
+      - run: npm run reminders
+        working-directory: server
+        env:
+          MONGODB_URI: ${{ secrets.MONGODB_URI }}
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          MAIL_FROM: ${{ secrets.MAIL_FROM }}
+          APP_URL: ${{ secrets.APP_URL }}
+          REMINDER_TIMEZONE: Asia/Kolkata

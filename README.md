@@ -206,6 +206,45 @@ Then open http://localhost:5173. In development, Vite proxies `/api` to the Expr
 
 For a production build of the UI, run `npm run build --prefix client`. The output goes to `client/dist`.
 
+## Deployment
+
+The app is deployed as **one web service**. In production (`NODE_ENV=production`), Express serves the React build from `client/dist` as well as the API. Because the UI and the API share one origin, the login cookie is first-party, so CORS isn't needed and browsers that block third-party cookies (Safari) still work.
+
+| Part | Service | Free tier |
+|------|---------|-----------|
+| Database | MongoDB Atlas (M0 cluster) | 512 MB |
+| App (API + UI) | Render web service, defined in [`render.yaml`](render.yaml) | Sleeps after 15 min idle; the first request then takes about 50 s |
+| Reminder emails | GitHub Actions, [`.github/workflows/reminders.yml`](.github/workflows/reminders.yml) | Runs every day at 09:00 IST |
+
+**Why reminders don't run inside the web service:** a sleeping server can't run an hourly timer. So in production `DISABLE_REMINDER_JOB=true` turns the in-process job off, and a scheduled GitHub Actions workflow runs `npm run reminders` once a day. That one-shot script connects, sends the due reminders and exits.
+
+### 1. MongoDB Atlas
+1. Create a free **M0** cluster at https://cloud.mongodb.com.
+2. **Database Access:** add a database user with a password.
+3. **Network Access:** add `0.0.0.0/0`. Render and GitHub Actions don't have fixed IP addresses.
+4. **Connect → Drivers:** copy the connection string and add a database name before the `?`, for example
+   `mongodb+srv://USER:PASSWORD@cluster0.xxxxx.mongodb.net/jobtrack?retryWrites=true&w=majority`
+
+### 2. Render
+1. Push the repository to GitHub, then go to https://dashboard.render.com → **New → Blueprint** and pick the repository. Render reads `render.yaml`.
+2. Fill in the values it asks for:
+   - `MONGODB_URI`: the Atlas string from step 1.
+   - `APP_URL`: the site address, e.g. `https://jobtrack-xxxx.onrender.com`. You can set it after the first deploy, once you know the address.
+   - The `SMTP_*` and `MAIL_FROM` values (optional): the same Gmail App Password settings as in [Setting up email reminders](#setting-up-email-reminders-gmail).
+   - `JWT_SECRET` is generated automatically.
+3. Render runs `npm run build` (installs both packages and builds the UI) and then `npm start`. The health check is `/api/health`.
+
+### 3. GitHub Actions (reminder emails)
+In the GitHub repository go to **Settings → Secrets and variables → Actions** and add these secrets: `MONGODB_URI`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`, `APP_URL`.
+To test it, open **Actions → Follow-up reminders → Run workflow**.
+GitHub pauses scheduled workflows after 60 days without commits to the repository. Re-enable it from the Actions tab if that happens.
+
+### Checking a production build locally
+```bash
+npm run build --prefix client
+NODE_ENV=production npm start --prefix server   # serves the app on http://localhost:5000
+```
+
 ## Testing
 
 ```bash
@@ -268,7 +307,7 @@ Manual test checklist for the main workflows in the browser:
 ## Known limitations
 
 - **No password reset or email verification yet.** A forgotten password can't be recovered from the app.
-- **Reminders need the API to be running.** The job runs inside the API process. If the computer is off for the whole day before or the day of a follow-up, that reminder is missed. Deploying the API to a server fixes this.
+- **Reminders depend on a scheduler.** Locally, the job runs inside the API process, so a reminder is missed if the computer is off for the whole day before or the day of a follow-up. In the deployed version, a daily GitHub Actions run sends them instead (see [Deployment](#deployment)). That run is once a day, not hourly.
 - Reminders are sent by email only. Native push notifications would need the app deployed over HTTPS as a PWA.
 - Delete uses the browser's `confirm()` dialog rather than a custom dialog, and there is no undo.
 - Search uses a case-insensitive regex. That is fine for a personal-scale dataset but can't use an index. For large data, a MongoDB text or Atlas Search index would be better.
