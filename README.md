@@ -323,7 +323,11 @@ I used the [Code0 VS Code extension](https://marketplace.visualstudio.com/items?
 
 Code0 works in two steps. It first writes a **plan** (context, approach and verification) that I approve. Then it implements the plan on a branch and runs the test command named in the plan.
 
-I reviewed every plan and every change before merging. For that review I also used Claude Code as a second reviewer: it ran the full test suite, checked the UI in a browser at desktop and phone sizes, and compared the code with the plan. The commit history keeps Code0's code and the review fixes in separate commits, so each change can be traced.
+I built JobTrack with two AI tools:
+- **Code0** (the tool required by the assessment) for the four activities below.
+- **Claude Code**, which helped write and review most of the codebase: the API, the React UI, the tests and the deployment setup. I also used it to review Code0's output: it ran the full test suite, checked the UI in a browser at desktop and phone sizes, and compared the code with the plan.
+
+I reviewed every plan and every change before merging, ran the tests, and can explain each part of the implementation. The commit history keeps Code0's code and the review fixes in separate commits, so each change can be traced.
 
 ### Activity 1: Understanding the architecture and the reminder system
 
