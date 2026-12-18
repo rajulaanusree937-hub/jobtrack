@@ -69,6 +69,21 @@ exports.stats = async (req, res) => {
   });
 };
 
+// GET /api/applications/upcoming
+// Active applications with a follow-up date in [from, to]. Deliberately
+// independent of the list's search, status filter and pagination.
+exports.upcoming = async (req, res) => {
+  const { from, to } = req.validatedQuery;
+  const items = await Application.find({
+    owner: req.user._id,
+    status: { $in: ['applied', 'interviewing'] },
+    followUpDate: { $gte: from, $lte: to },
+  })
+    .sort({ followUpDate: 1 })
+    .limit(50);
+  res.json({ data: items });
+};
+
 // Looks up an application owned by the current user. Another user's
 // application is reported as 404 (not 403) so ids can't be probed.
 const findOwned = async (req) => {

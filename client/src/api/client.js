@@ -67,6 +67,7 @@ export const notificationsApi = {
 export const applicationsApi = {
   list: (params, signal) => request(`/applications${toQuery(params)}`, { signal }),
   stats: (signal) => request('/applications/stats', { signal }),
+  upcoming: (params, signal) => request(`/applications/upcoming${toQuery(params)}`, { signal }),
   create: (data) => request('/applications', { method: 'POST', body: data }),
   update: (id, data) => request(`/applications/${id}`, { method: 'PATCH', body: data }),
   remove: (id) => request(`/applications/${id}`, { method: 'DELETE' }),

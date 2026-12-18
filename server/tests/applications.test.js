@@ -169,6 +169,38 @@ describe('GET /api/applications/stats', () => {
   });
 });
 
+describe('GET /api/applications/upcoming', () => {
+  const day = (offset) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+  const range = `from=${day(0)}&to=${day(7)}`;
+
+  it('returns active follow-ups in the range, sorted, regardless of list filters', async () => {
+    await seed([
+      { company: 'Later', role: 'r', status: 'interviewing', appliedDate: yesterday, followUpDate: day(5) },
+      { company: 'Soon', role: 'r', status: 'applied', appliedDate: yesterday, followUpDate: day(1) },
+      { company: 'TooFar', role: 'r', status: 'applied', appliedDate: yesterday, followUpDate: day(9) },
+      { company: 'Closed', role: 'r', status: 'rejected', appliedDate: yesterday, followUpDate: day(2) },
+      { company: 'NoDate', role: 'r', status: 'applied', appliedDate: yesterday },
+    ]);
+    const res = await agent.get(`${API}/upcoming?${range}`).expect(200);
+    expect(res.body.data.map((a) => a.company)).toEqual(['Soon', 'Later']);
+  });
+
+  it("does not include other users' applications", async () => {
+    const other = await Application.create({
+      owner: '507f1f77bcf86cd799439011', company: 'Other', role: 'r', status: 'applied',
+      appliedDate: yesterday, followUpDate: day(1),
+    });
+    const res = await agent.get(`${API}/upcoming?${range}`).expect(200);
+    expect(res.body.data.map((a) => a.id)).not.toContain(other.id);
+  });
+
+  it('validates the date range', async () => {
+    await agent.get(`${API}/upcoming`).expect(400);
+    await agent.get(`${API}/upcoming?from=${day(5)}&to=${day(0)}`).expect(400);
+    await agent.get(`${API}/upcoming?from=${day(0)}&to=${day(60)}`).expect(400);
+  });
+});
+
 describe('single-application routes', () => {
   let id;
   beforeEach(async () => {

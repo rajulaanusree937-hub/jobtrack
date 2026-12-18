@@ -21,7 +21,7 @@ export default function Dashboard() {
   const [toast, setToast] = useState(null);
 
   const debouncedSearch = useDebounce(filters.search);
-  const { items, pagination, stats, loading, error, reload } = useApplications({
+  const { items, pagination, stats, upcoming, loading, error, reload } = useApplications({
     ...filters,
     search: debouncedSearch,
     page,
@@ -93,7 +93,7 @@ export default function Dashboard() {
 
       <StatsBar stats={stats} activeStatus={filters.status} onSelectStatus={(status) => updateFilters({ status })} />
 
-      <UpcomingFollowUps applications={items} />
+      <UpcomingFollowUps applications={upcoming} />
 
       <Filters {...filters} onChange={updateFilters} />
 

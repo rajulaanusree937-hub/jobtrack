@@ -43,6 +43,15 @@ const listQuerySchema = Joi.object({
   limit: Joi.number().integer().min(1).max(100).default(20),
 });
 
+// GET /applications/upcoming?from=YYYY-MM-DD&to=YYYY-MM-DD
+// The client sends its own "today" so the range matches the user's calendar.
+const upcomingQuerySchema = Joi.object({
+  from: Joi.date().iso().required(),
+  to: Joi.date().iso().min(Joi.ref('from')).required(),
+}).custom((value, helpers) =>
+  value.to - value.from > 31 * ONE_DAY_MS ? helpers.message('"to" must be within 31 days of "from"') : value
+);
+
 /**
  * Cross-field business rules. These run against the *final* state of a
  * document (for updates: stored values merged with the patch), so a PATCH
@@ -65,4 +74,4 @@ function checkBusinessRules(app) {
   return errors;
 }
 
-module.exports = { createSchema, updateSchema, listQuerySchema, checkBusinessRules };
+module.exports = { createSchema, updateSchema, listQuerySchema, upcomingQuerySchema, checkBusinessRules };
