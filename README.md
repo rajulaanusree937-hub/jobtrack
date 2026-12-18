@@ -34,6 +34,16 @@ JobTrack puts all of this in one place, with a dashboard that shows where every 
 - **Error handling**: consistent JSON error format, 400 for bad ids and malformed JSON, 404 for unknown resources and routes, a friendly message plus a Retry button when the API is unreachable, and toast notifications.
 - **Responsive UI** with no UI framework, just plain CSS.
 
+## Screenshots
+
+| Login | Dashboard |
+|---|---|
+| ![Login page](docs/screenshots/login.png) | ![Dashboard](docs/screenshots/dashboard.png) |
+| **Search with "Clear filters"** | **Form validation** |
+| ![Search and filters](docs/screenshots/filters.png) | ![Validation errors](docs/screenshots/validation.png) |
+| **Account menu: email reminders** | **Mobile view** |
+| ![Account menu](docs/screenshots/account-menu.png) | <img src="docs/screenshots/mobile.png" alt="Mobile view" width="260"> |
+
 ## Tech stack
 
 | Layer | Technology |
@@ -197,7 +207,7 @@ For a production build of the UI, run `npm run build --prefix client`. The outpu
 npm test              # runs both suites
 ```
 
-- **API: 50 tests** (Jest + Supertest + mongodb-memory-server). They need no external database; the first run downloads a MongoDB binary.
+- **API: 51 tests** (Jest + Supertest + mongodb-memory-server). They need no external database; the first run downloads a MongoDB binary.
   - Authentication:
     - Registration and validation; passwords are stored hashed; duplicate emails get a 409.
     - Login with a case-insensitive email; the same error for a wrong password and an unknown email.
@@ -214,9 +224,10 @@ npm test              # runs both suites
   - Unknown fields are stripped and malformed JSON is rejected.
   - Filtering, case-insensitive partial search, regex-safe search, sorting and pagination.
   - Invalid query parameters, 400 vs 404 for bad or unknown ids, stats on an empty database, health check, unknown routes.
-- **UI: 15 tests** (Vitest + React Testing Library).
+- **UI: 20 tests** (Vitest + React Testing Library).
   - Login and registration validation, and server errors shown on the login form.
   - The dashboard opens after a successful login.
+  - The "Clear filters" button appears only when a filter is active and resets every filter.
   - Client-side validation rules.
   - The form blocks invalid submits and sends a normalised payload.
   - The applied date is auto-filled when the status moves past Wishlist.
@@ -241,6 +252,10 @@ Manual test checklist for the main workflows in the browser:
 - **Partial updates could break a business rule.** A `PATCH { status: "applied" }` on a wishlist item that had no applied date would have passed validation on the request body alone. The rules now run against the stored document merged with the patch, and a test covers this case.
 - **"Today" was rejected as a future date** for users east of UTC early in the morning, because `YYYY-MM-DD` parses as UTC midnight. Dates are now treated as calendar days with one day of tolerance, and displayed in UTC.
 - **Search input was used as a regex.** Typing `.*` matched everything. User input is now escaped, and a test covers this case.
+- **The reminder job crashed with `Cannot read properties of undefined`.**
+  - Cause: applications created before user accounts were added had no `owner`, and the job tried to look one up.
+  - Fix: the job now skips records with no owner, and a test covers this case.
+- **Phone layout squeezed the filter dropdowns** into empty boxes beside the search field. Found while taking screenshots in a mobile viewport. On phones the search box now takes its own row.
 
 ## Known limitations
 
