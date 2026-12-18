@@ -3,6 +3,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import App from '../App';
 import { AuthProvider } from '../context/AuthContext';
+import { ThemeProvider } from '../context/ThemeContext';
 import { validateAuth } from '../components/AuthPage';
 
 const json = (status, body) =>
@@ -10,9 +11,11 @@ const json = (status, body) =>
 
 const renderApp = () =>
   render(
-    <AuthProvider>
-      <App />
-    </AuthProvider>
+    <ThemeProvider>
+      <AuthProvider>
+        <App />
+      </AuthProvider>
+    </ThemeProvider>
   );
 
 describe('validateAuth', () => {

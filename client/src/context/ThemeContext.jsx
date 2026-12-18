@@ -20,7 +20,12 @@ export function ThemeProvider({ children }) {
   const [theme, setThemeState] = useState(() => getSavedTheme() || getSystemTheme());
 
   const setTheme = useCallback((nextTheme) => {
-    window.localStorage.setItem(STORAGE_KEY, nextTheme);
+    try {
+      window.localStorage.setItem(STORAGE_KEY, nextTheme);
+    } catch {
+      // Storage blocked (e.g. some private-browsing modes): the theme still
+      // changes, it just isn't remembered after a reload.
+    }
     setThemeState(nextTheme);
   }, []);
 
