@@ -1,6 +1,10 @@
-import { SORT_OPTIONS, STATUSES } from '../utils/constants';
+import { DEFAULT_SORT, SORT_OPTIONS, STATUSES } from '../utils/constants';
+
+export const DEFAULT_FILTERS = { search: '', status: '', sort: DEFAULT_SORT };
 
 export default function Filters({ search, status, sort, onChange }) {
+  const hasActiveFilter = Boolean(search) || Boolean(status) || sort !== DEFAULT_SORT;
+
   return (
     <div className="filters">
       <input
@@ -21,6 +25,15 @@ export default function Filters({ search, status, sort, onChange }) {
           <option key={s.value} value={s.value}>{s.label}</option>
         ))}
       </select>
+      {hasActiveFilter && (
+        <button
+          type="button"
+          className="btn btn-secondary"
+          onClick={() => onChange(DEFAULT_FILTERS)}
+        >
+          Clear filters
+        </button>
+      )}
     </div>
   );
 }

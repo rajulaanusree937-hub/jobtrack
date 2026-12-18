@@ -3,7 +3,7 @@ import { applicationsApi } from '../api/client';
 import useApplications from '../hooks/useApplications';
 import useDebounce from '../hooks/useDebounce';
 import StatsBar from './StatsBar';
-import Filters from './Filters';
+import Filters, { DEFAULT_FILTERS } from './Filters';
 import ApplicationList from './ApplicationList';
 import ApplicationForm from './ApplicationForm';
 import Pagination from './Pagination';
@@ -14,7 +14,7 @@ import { PAGE_SIZE } from '../utils/constants';
 import { todayInput } from '../utils/format';
 
 export default function Dashboard() {
-  const [filters, setFilters] = useState({ search: '', status: '', sort: '-createdAt' });
+  const [filters, setFilters] = useState(DEFAULT_FILTERS);
   const [page, setPage] = useState(1);
   const [editing, setEditing] = useState(null); // null = closed, {} = new, application = edit
   const [toast, setToast] = useState(null);
