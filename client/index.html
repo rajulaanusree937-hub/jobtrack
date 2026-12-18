@@ -4,6 +4,22 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>JobTrack – Internship Application Tracker</title>
+    <style>
+      html { background: #f6f7fb; }
+      html[data-theme='dark'], html[data-theme='dark'] body { background: #11151d; }
+    </style>
+    <script>
+      (() => {
+        let theme = window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        try {
+          const savedTheme = window.localStorage.getItem('jobtrack-theme');
+          if (savedTheme === 'light' || savedTheme === 'dark') theme = savedTheme;
+        } catch {
+          // Theme state in the app will use the operating system preference.
+        }
+        if (theme === 'dark') document.documentElement.dataset.theme = 'dark';
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

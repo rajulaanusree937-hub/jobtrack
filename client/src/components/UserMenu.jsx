@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
 import { notificationsApi } from '../api/client';
 
 /** Account menu: email-reminder settings, test email and logout. */
 export default function UserMenu({ notify }) {
   const { user, logout, updateUser } = useAuth();
+  const { theme, setTheme } = useTheme();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [emailConfigured, setEmailConfigured] = useState(null);
@@ -67,6 +69,15 @@ export default function UserMenu({ notify }) {
             <strong>{user.name}</strong>
             <span className="muted">{user.email}</span>
           </div>
+
+          <label className="menu-toggle">
+            <input
+              type="checkbox"
+              checked={theme === 'dark'}
+              onChange={(e) => setTheme(e.target.checked ? 'dark' : 'light')}
+            />
+            <span>Dark mode</span>
+          </label>
 
           <label className="menu-toggle">
             <input type="checkbox" checked={user.emailReminders} onChange={toggleReminders} disabled={busy} />
