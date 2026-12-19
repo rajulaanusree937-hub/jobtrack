@@ -29,7 +29,7 @@ describe('UserMenu email section', () => {
     renderWithEmailStatus({ emailConfigured: false, scheduled: true });
     await userEvent.click(await screen.findByRole('button', { name: /demo user/i }));
 
-    expect(await screen.findByText(/sent automatically every morning/i)).toBeInTheDocument();
+    expect(await screen.findByText(/sent automatically at about 9 AM/i)).toBeInTheDocument();
     expect(screen.queryByText(/printed in the API terminal/i)).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /send me a test email/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /check for due follow-ups/i })).not.toBeInTheDocument();

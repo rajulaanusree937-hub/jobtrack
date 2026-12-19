@@ -1,11 +1,14 @@
-# Sends follow-up reminder emails every morning, independent of the web server.
+# Sends follow-up reminder emails three times a day, independent of the web server.
+# Each reminder is sent only once (tracked per application), so extra runs never
+# send duplicates; they just catch follow-ups added since the last run sooner.
 # Needs these repository secrets (Settings → Secrets and variables → Actions):
 #   MONGODB_URI, SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, MAIL_FROM, APP_URL
 name: Follow-up reminders
 
 on:
   schedule:
-    - cron: '30 3 * * *' # 03:30 UTC = 09:00 in India, every day
+    # 03:30, 08:30 and 13:30 UTC = 9:00 AM, 2:00 PM and 7:00 PM in India
+    - cron: '30 3,8,13 * * *'
   workflow_dispatch: {}  # "Run workflow" button for testing
 
 jobs:

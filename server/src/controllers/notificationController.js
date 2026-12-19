@@ -2,13 +2,13 @@ const { sendMail, isEmailConfigured } = require('../services/mailer');
 const { runReminders } = require('../services/reminderService');
 const ApiError = require('../utils/ApiError');
 
-// In the deployed app reminders are sent by a daily scheduled job (GitHub
+// In the deployed app reminders are sent by a scheduled job (GitHub
 // Actions), not by this server, which may have no email account and whose
 // host can block outgoing mail. The manual email actions are turned off there:
 // a "check now" without real email would mark reminders as sent that nobody
-// received, and the daily job would then skip them.
+// received, and the scheduled job would then skip them.
 const isScheduledMode = () => process.env.DISABLE_REMINDER_JOB === 'true';
-const SCHEDULED_MESSAGE = 'Reminder emails are sent automatically once a day, so this action is not available here';
+const SCHEDULED_MESSAGE = 'Reminder emails are sent automatically on a schedule, so this action is not available here';
 
 // GET /api/notifications/status
 exports.status = (req, res) => {

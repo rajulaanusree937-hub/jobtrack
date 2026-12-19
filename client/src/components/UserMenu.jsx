@@ -87,7 +87,7 @@ export default function UserMenu({ notify }) {
             </span>
           </label>
           {emailStatus?.scheduled ? (
-            <p className="menu-note info">Reminder emails are sent automatically every morning (around 9:00 AM IST).</p>
+            <p className="menu-note info">Reminder emails are sent automatically at about 9 AM, 2 PM and 7 PM (IST).</p>
           ) : (
             emailStatus?.emailConfigured === false && (
               <p className="menu-note">Email isn't set up on the server yet, so emails are printed in the API terminal.</p>

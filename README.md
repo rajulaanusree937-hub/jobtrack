@@ -216,9 +216,9 @@ The app is deployed as **one web service**. In production (`NODE_ENV=production`
 |------|---------|-----------|
 | Database | MongoDB Atlas (M0 cluster) | 512 MB |
 | App (API + UI) | Render web service, defined in [`render.yaml`](render.yaml) | Sleeps after 15 min idle; the first request then takes about 50 s |
-| Reminder emails | GitHub Actions, [`.github/workflows/reminders.yml`](.github/workflows/reminders.yml) | Runs every day at 09:00 IST |
+| Reminder emails | GitHub Actions, [`.github/workflows/reminders.yml`](.github/workflows/reminders.yml) | Runs at 9 AM, 2 PM and 7 PM IST |
 
-**Why reminders don't run inside the web service:** a sleeping server can't run an hourly timer. So in production `DISABLE_REMINDER_JOB=true` turns the in-process job off, and a scheduled GitHub Actions workflow runs `npm run reminders` once a day. That one-shot script connects, sends the due reminders and exits. The account menu then says reminders are automatic and hides the "Send me a test email" and "Check for due follow-ups now" buttons: without email on the server, a manual check would mark reminders as sent that were never delivered.
+**Why reminders don't run inside the web service:** a sleeping server can't run an hourly timer. So in production `DISABLE_REMINDER_JOB=true` turns the in-process job off, and a scheduled GitHub Actions workflow runs `npm run reminders` three times a day (9 AM, 2 PM and 7 PM IST). Each reminder is recorded when it is sent, so the extra runs never send duplicates. That one-shot script connects, sends the due reminders and exits. The account menu then says reminders are automatic and hides the "Send me a test email" and "Check for due follow-ups now" buttons: without email on the server, a manual check would mark reminders as sent that were never delivered.
 
 ### 1. MongoDB Atlas
 1. Create a free **M0** cluster at https://cloud.mongodb.com.
@@ -309,7 +309,7 @@ Manual test checklist for the main workflows in the browser:
 ## Known limitations
 
 - **No password reset or email verification yet.** A forgotten password can't be recovered from the app.
-- **Reminders depend on a scheduler.** Locally, the job runs inside the API process, so a reminder is missed if the computer is off for the whole day before or the day of a follow-up. In the deployed version, a daily GitHub Actions run sends them instead (see [Deployment](#deployment)). That run is once a day, not hourly.
+- **Reminders depend on a scheduler.** Locally, the job runs inside the API process, so a reminder is missed if the computer is off for the whole day before or the day of a follow-up. In the deployed version, GitHub Actions sends them instead, at 9 AM, 2 PM and 7 PM IST (see [Deployment](#deployment)). GitHub can start scheduled runs 10–30 minutes late.
 - Reminders are sent by email only. Native push notifications would need the app deployed over HTTPS as a PWA.
 - Delete uses the browser's `confirm()` dialog rather than a custom dialog, and there is no undo.
 - Search uses a case-insensitive regex. That is fine for a personal-scale dataset but can't use an index. For large data, a MongoDB text or Atlas Search index would be better.
