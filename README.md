@@ -45,7 +45,7 @@ JobTrack puts all of this in one place, with a dashboard that shows where every 
 | ![Login page](docs/screenshots/login.png) | ![Dashboard](docs/screenshots/dashboard.png) |
 | **Search with "Clear filters"** | **Form validation** |
 | ![Search and filters](docs/screenshots/filters.png) | ![Validation errors](docs/screenshots/validation.png) |
-| **Account menu: email reminders** | **Mobile view** |
+| **Account menu: dark mode and automatic reminders** | **Mobile view** |
 | ![Account menu](docs/screenshots/account-menu.png) | <img src="docs/screenshots/mobile.png" alt="Mobile view" width="260"> |
 | **Dark mode** | |
 | ![Dark mode](docs/screenshots/dark-mode.png) | |
